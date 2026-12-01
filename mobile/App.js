@@ -9,7 +9,7 @@ import {
   SafeAreaView
 } from 'react-native';
 
-// Your existing Flask backend
+// Flask backend URL
 const API = process.env.EXPO_PUBLIC_API_URL;
 
 export default function App() {
@@ -22,6 +22,11 @@ export default function App() {
   const [user, setUser] = useState(null);
   const [vacancies, setVacancies] = useState([]);
   const [message, setMessage] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  // --------------------------------------------------
+  // API REQUEST
+  // --------------------------------------------------
 
   async function apiRequest(path, options = {}) {
     if (!API) {
@@ -45,8 +50,13 @@ export default function App() {
     return data;
   }
 
+  // --------------------------------------------------
+  // REGISTRATION AND LOGIN
+  // --------------------------------------------------
+
   async function handleAuth() {
     try {
+      setLoading(true);
       setMessage('Please wait...');
 
       if (mode === 'register') {
@@ -67,7 +77,10 @@ export default function App() {
 
       const data = await apiRequest('/api/login', {
         method: 'POST',
-        body: JSON.stringify({ email, password })
+        body: JSON.stringify({
+          email,
+          password
+        })
       });
 
       setToken(data.token);
@@ -77,13 +90,21 @@ export default function App() {
       setVacancies(jobs);
 
       setMessage('Welcome to MultiRecruit!');
+
     } catch (error) {
       setMessage(error.message);
+    } finally {
+      setLoading(false);
     }
   }
 
+  // --------------------------------------------------
+  // APPLY FOR VACANCY
+  // --------------------------------------------------
+
   async function handleApply(vacancyId) {
     try {
+      setLoading(true);
       setMessage('Submitting application...');
 
       const data = await apiRequest('/api/apply', {
@@ -92,17 +113,23 @@ export default function App() {
           Authorization: `Bearer ${token}`,
           'X-Client-Channel': 'MOBILE'
         },
-        method: 'POST',
         body: JSON.stringify({
           vacancy_id: vacancyId
         })
       });
 
       setMessage(data.message);
+
     } catch (error) {
       setMessage(error.message);
+    } finally {
+      setLoading(false);
     }
   }
+
+  // --------------------------------------------------
+  // LOGOUT
+  // --------------------------------------------------
 
   function logout() {
     setToken('');
@@ -112,23 +139,41 @@ export default function App() {
     setMessage('You have logged out.');
   }
 
+  // --------------------------------------------------
+  // USER INTERFACE
+  // --------------------------------------------------
+
   return (
     <SafeAreaView style={styles.container}>
       <ScrollView contentContainerStyle={styles.content}>
 
+        {/* HEADER */}
+
         <View style={styles.header}>
-          <Text style={styles.title}>MultiRecruit</Text>
+          <Text style={styles.title}>
+            MultiRecruit
+          </Text>
+
           <Text style={styles.subtitle}>
             Mobile Recruitment Portal
           </Text>
         </View>
 
-        <Text style={styles.message}>{message}</Text>
+        {/* MESSAGE */}
+
+        <Text style={styles.message}>
+          {message}
+        </Text>
+
+        {/* LOGIN AND REGISTRATION */}
 
         {!user ? (
           <View style={styles.card}>
+
             <Text style={styles.heading}>
-              {mode === 'login' ? 'Applicant Login' : 'Create Account'}
+              {mode === 'login'
+                ? 'Applicant Login'
+                : 'Create Account'}
             </Text>
 
             {mode === 'register' && (
@@ -158,17 +203,28 @@ export default function App() {
             />
 
             <TouchableOpacity
-              style={styles.button}
+              style={[
+                styles.button,
+                loading && styles.disabledButton
+              ]}
               onPress={handleAuth}
+              disabled={loading}
             >
               <Text style={styles.buttonText}>
-                {mode === 'login' ? 'Login' : 'Register'}
+                {loading
+                  ? 'Please wait...'
+                  : mode === 'login'
+                    ? 'Login'
+                    : 'Register'}
               </Text>
             </TouchableOpacity>
 
             <TouchableOpacity
+              disabled={loading}
               onPress={() => {
-                setMode(mode === 'login' ? 'register' : 'login');
+                setMode(
+                  mode === 'login' ? 'register' : 'login'
+                );
                 setMessage('');
               }}
             >
@@ -178,13 +234,19 @@ export default function App() {
                   : 'Already registered? Login'}
               </Text>
             </TouchableOpacity>
+
           </View>
         ) : (
+
+          /* VACANCY LIST */
+
           <View>
+
             <View style={styles.card}>
               <Text style={styles.heading}>
                 Welcome, {user.name}
               </Text>
+
               <Text style={styles.subtitle}>
                 Available vacancies
               </Text>
@@ -192,6 +254,7 @@ export default function App() {
 
             {vacancies.map((job) => (
               <View key={job.id} style={styles.card}>
+
                 <Text style={styles.jobTitle}>
                   {job.position}
                 </Text>
@@ -201,23 +264,34 @@ export default function App() {
                 </Text>
 
                 <TouchableOpacity
-                  style={styles.button}
+                  style={[
+                    styles.button,
+                    (loading || job.status !== 'Open') &&
+                      styles.disabledButton
+                  ]}
                   onPress={() => handleApply(job.id)}
-                  disabled={job.status !== 'Open'}
+                  disabled={loading || job.status !== 'Open'}
                 >
                   <Text style={styles.buttonText}>
                     Apply Now
                   </Text>
                 </TouchableOpacity>
+
               </View>
             ))}
+
+            {/* LOGOUT */}
 
             <TouchableOpacity
               style={styles.logout}
               onPress={logout}
+              disabled={loading}
             >
-              <Text style={styles.buttonText}>Logout</Text>
+              <Text style={styles.buttonText}>
+                Logout
+              </Text>
             </TouchableOpacity>
+
           </View>
         )}
 
@@ -226,35 +300,46 @@ export default function App() {
   );
 }
 
+// --------------------------------------------------
+// STYLES
+// --------------------------------------------------
+
 const styles = StyleSheet.create({
+
   container: {
     flex: 1,
     backgroundColor: '#F3F6FA'
   },
+
   content: {
     padding: 20
   },
+
   header: {
     backgroundColor: '#194D83',
     padding: 25,
     borderRadius: 15,
     marginBottom: 20
   },
+
   title: {
     color: '#FFFFFF',
     fontSize: 30,
     fontWeight: 'bold'
   },
+
   subtitle: {
-    color: '#FFFFFF',
+    color: '#64748B',
     fontSize: 15,
     marginTop: 8
   },
+
   message: {
     color: '#194D83',
     marginBottom: 15,
     fontSize: 14
   },
+
   card: {
     backgroundColor: '#FFFFFF',
     padding: 20,
@@ -263,12 +348,14 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#D9E2EF'
   },
+
   heading: {
     fontSize: 22,
     fontWeight: 'bold',
     color: '#194D83',
     marginBottom: 15
   },
+
   input: {
     borderWidth: 1,
     borderColor: '#CBD5E1',
@@ -277,6 +364,7 @@ const styles = StyleSheet.create({
     marginBottom: 12,
     fontSize: 16
   },
+
   button: {
     backgroundColor: '#194D83',
     padding: 15,
@@ -284,25 +372,34 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginTop: 10
   },
+
+  disabledButton: {
+    backgroundColor: '#94A3B8'
+  },
+
   buttonText: {
     color: '#FFFFFF',
     fontSize: 16,
     fontWeight: 'bold'
   },
+
   link: {
     color: '#194D83',
     textAlign: 'center',
     marginTop: 20
   },
+
   jobTitle: {
     fontSize: 20,
     fontWeight: 'bold',
     color: '#194D83'
   },
+
   status: {
     marginTop: 10,
     color: '#16A34A'
   },
+
   logout: {
     backgroundColor: '#64748B',
     padding: 15,
@@ -310,4 +407,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 30
   }
+
 });
