@@ -1,0 +1,16 @@
+
+# Node.js dependencies
+**/node_modules/
+
+# Expo
+**/.expo/
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.pyc
+
